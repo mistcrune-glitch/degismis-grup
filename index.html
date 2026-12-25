@@ -73,7 +73,7 @@ const fix=p=>{
 };
 db.profiles=db.profiles.map(fix);
 const toast=m=>{$('#toast').textContent=m;clearTimeout(timer);timer=setTimeout(()=>$('#toast').textContent='',2400)};
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch(e){toast('Tarayıcı veriyi kaydedemedi.');return false}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db));window.cloudChanged?.(db.profiles);return true}catch(e){toast('Tarayıcı veriyi kaydedemedi.');return false}};
 const commit=()=>{save();render()};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const me=()=>db.profiles.find(p=>p.id===location.hash.slice(1));
@@ -154,7 +154,85 @@ document.addEventListener('change',async e=>{
  e.target.value='';
 });
 addEventListener('hashchange',()=>{tab='mine';render();scrollTo(0,0)});
+window.cloudRead=()=>db.profiles;
+window.cloudApply=profiles=>{
+ db.profiles=profiles.map(fix);
+ try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('Yerel kayıt alanı dolu.')}
+ if(!document.activeElement?.matches('input'))render();
+ else cloudRenderPending=true;
+};
+let cloudRenderPending=false;
+document.addEventListener('focusout',()=>setTimeout(()=>{
+ if(cloudRenderPending&&!document.activeElement?.matches('input')){cloudRenderPending=false;render()}
+},100));
 render();
 </script>
+
+<p id="cloudState" role="status" style="text-align:center;padding:8px">Bulut bağlantısı hazırlanıyor…</p>
+<script type="module" id="firebase-sync-module">
+const status=document.querySelector('#cloudState');
+try {
+ const [{initializeApp},{getDatabase,ref,onValue,update}]=await Promise.all([
+  import('https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js'),
+  import('https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js')
+ ]);
+ const app=initializeApp({
+  apiKey:"AIzaSyBXXGY_UFtN2pZy0So4zsnUvCGnMD_w_Bw",
+  authDomain:"degismis-grup.firebaseapp.com",
+  databaseURL:"https://degismis-grup-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId:"degismis-grup",
+  storageBucket:"degismis-grup.firebasestorage.app",
+  messagingSenderId:"486876139363",
+  appId:"1:486876139363:web:b54ee5081d20354a254d56"
+ });
+ const profilesRef=ref(getDatabase(app),'profiles');
+ const pendingKey='demirdefteri-cloud-pending', migratedKey='demirdefteri-cloud-migrated';
+ let pending={};
+ try{pending=JSON.parse(localStorage.getItem(pendingKey)||'{}')}catch(e){}
+ const map=ps=>Object.fromEntries(ps.map(p=>[p.id,JSON.stringify(p)]));
+ let last=map(window.cloudRead()),ready=false,writing=false,timer;
+ const persist=()=>{try{localStorage.setItem(pendingKey,JSON.stringify(pending))}catch(e){}};
+ const schedule=()=>{clearTimeout(timer);timer=setTimeout(flush,400)};
+ window.cloudChanged=ps=>{
+  const next=map(ps);
+  for(const id of new Set([...Object.keys(last),...Object.keys(next)]))
+   if(last[id]!==next[id])pending[id]=next[id]??null;
+  last=next;persist();if(ready)schedule();
+ };
+ async function flush(){
+  if(!ready||writing||!Object.keys(pending).length)return;
+  writing=true;status.textContent='Buluta kaydediliyor…';
+  const batch={...pending},patch={};
+  for(const [id,value] of Object.entries(batch))patch[id]=value===null?null:JSON.parse(value);
+  try{
+   await update(profilesRef,patch);
+   for(const id of Object.keys(batch))if(pending[id]===batch[id])delete pending[id];
+   persist();status.textContent='Bulut eşitlendi ✓';
+  }catch(e){status.textContent='Buluta kaydedilemedi. Yerel kayıt duruyor.'}
+  finally{writing=false}
+ }
+ onValue(profilesRef,snapshot=>{
+  const remote=snapshot.val()||{};
+  if(!ready&&!localStorage.getItem(migratedKey)){
+   for(const p of window.cloudRead())
+    if(!(p.id in remote)&&!(p.id in pending))pending[p.id]=JSON.stringify(p);
+   persist();
+   localStorage.setItem(migratedKey,'1');
+  }
+  ready=true;
+  const merged={...remote};
+  for(const [id,value] of Object.entries(pending)){
+   if(value===null)delete merged[id];else merged[id]=JSON.parse(value);
+  }
+  const ps=Object.values(merged).filter(p=>p&&typeof p==='object'&&p.id);
+  last=map(ps);window.cloudApply(ps);
+  status.textContent='Bulut bağlantısı açık';
+  if(Object.keys(pending).length)schedule();
+ },error=>{
+  ready=false;status.textContent='Firebase erişimi yok. Yerel kayıtlar korunuyor.';
+ });
+}catch(e){status.textContent='Bulut bağlantısı kurulamadı. Yerel kayıtlar korunuyor.'}
+</script>
+
 </body>
 </html>
