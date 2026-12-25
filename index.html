@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#15171e">
+<title>Değişmiş Grup</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&family=Barlow+Condensed:wght@800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#15171e;--line:#343a4c;--txt:#f2f4f8;--mut:#9aa3b5;--y:#ffc933}
+*{box-sizing:border-box;margin:0}
+body{background:radial-gradient(900px 500px at 50% -120px,#3d3520,transparent 70%),var(--bg);min-height:100vh;color:var(--txt);font:16px/1.45 Barlow,system-ui,sans-serif;padding:env(safe-area-inset-top) 0 calc(30px + env(safe-area-inset-bottom))}
+main{max-width:900px;margin:auto;padding:22px 14px}
+h1,h2{font-family:'Barlow Condensed',Impact,sans-serif;line-height:1.05}
+h1{font-size:clamp(46px,12vw,80px)}h2{font-size:30px}
+p,small{color:var(--mut)}
+button,input,.btn{font:inherit;color:inherit;border:1px solid var(--line);border-radius:12px;background:#272c3a;padding:10px 14px;min-height:44px}
+button,.btn{cursor:pointer;font-weight:700;transition:.2s}
+button:hover,.btn:hover{border-color:var(--y)}button:active{transform:scale(.95)}
+:focus-visible{outline:2px solid var(--y);outline-offset:2px}
+input{width:100%;min-width:0}
+.pri{background:linear-gradient(#ffdc6b,#ffb800);color:#191300;border:0;box-shadow:0 6px 22px #ffb80045,inset 0 1px #fff8}
+.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.grow{flex:1;min-width:0;overflow-wrap:anywhere}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));margin:14px 0}
+.card{background:linear-gradient(160deg,#282d3c,#1b1f29);border:1px solid var(--line);border-radius:20px;padding:15px;box-shadow:0 12px 30px #0005}
+.hero{text-align:center;padding:30px 0}
+.bar{display:flex;justify-content:center;align-items:center;gap:4px;margin-bottom:20px}
+.bar i{width:14px;border-radius:5px;box-shadow:inset -4px 0 #0004}
+.bar b{width:110px;height:10px;background:linear-gradient(#e5e9f2,#6f778a)}
+.cta{display:inline-flex;align-items:center;gap:12px;margin-top:24px;padding:9px 30px 9px 9px;border-radius:99px;font-size:19px}
+.cta span{width:46px;height:46px;border-radius:50%;background:#191300;color:var(--y);font-size:30px;display:grid;place-items:center;transition:.3s}
+.cta:hover span{transform:rotate(90deg)}
+.av{width:48px;height:48px;border-radius:50%;flex:none;display:grid;place-items:center;font:800 24px 'Barlow Condensed';border:6px solid}
+.boxes{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:10px}
+.box{background:#11131a;border:1px solid var(--line);border-radius:14px;padding:5px;text-align:center}
+.box:focus-within{border-color:var(--y)}
+.step{display:flex}.step button{width:38px;flex:none;padding:0;font-size:22px}
+.step input{flex:1;width:0;border:0;background:none;text-align:center;padding:0;font:800 34px 'Barlow Condensed';color:var(--y)}
+.box+.box input{color:var(--txt)}
+.ghost{background:none;border:0;color:var(--mut)}
+.av img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+label.av{cursor:pointer;position:relative;width:60px;height:60px}label.av:after{content:"📷";position:absolute;right:-8px;bottom:-8px;font-size:17px}label.av:focus-within{outline:2px solid var(--y)}
+.sr{position:absolute;opacity:0;width:1px;height:1px}
+.save{width:100%;margin-top:10px;font-size:19px;min-height:52px}
+.on{background:#ffc93322;border-color:var(--y);color:var(--y)}
+dialog{margin:auto;width:min(390px,92vw);background:#1f232e;color:var(--txt);border:1px solid var(--line);border-radius:20px;padding:22px}
+dialog::backdrop{background:#000b}
+#toast{position:fixed;left:16px;right:16px;bottom:24px;max-width:420px;margin:auto;background:var(--y);color:#191300;padding:12px;border-radius:14px;text-align:center;font-weight:700}
+#toast:empty,[hidden]{display:none!important}
+@media(max-width:360px){.boxes{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<dialog id="dlg"><b id="dt"></b><input id="di" maxlength="30" style="margin-top:14px">
+<div class="row" style="margin-top:14px;justify-content:flex-end"><button id="no">Vazgeç</button><button id="ok" class="pri"></button></div></dialog>
+<div id="toast" role="status"></div>
+<script>
+const $=s=>document.querySelector(s),KEY='demirdefteri';
+const BASE=['Bench Press','Chest Press','Incline Press','Cable Fly','Lat Pulldown','Seated Row','Deadlift','Shoulder Press','Lateral Raise','Biceps Curl','Dumbbell Curl','Triceps Pushdown','Squat','Leg Press','Leg Extension','Leg Curl'];
+const COLORS=['#e5484d','#3b82f6','#d99a06','#2fa866','#8b5cf6','#e0679b'];
+let db={profiles:[]},tab='mine',finish,timer;
+try{db=JSON.parse(localStorage.getItem(KEY))||db}catch(e){}
+const fix=p=>{
+  p.custom=Array.isArray(p.custom)?p.custom:[];p.kg=p.kg||{};p.set=p.set||{};
+  if(!Array.isArray(p.sel)){
+    p.sel=Object.keys(p.kg);
+    const old=(p.log||[]).flatMap(w=>w.items||[]).concat(p.draft||[]);
+    old.forEach(i=>{if(!p.sel.includes(i.n))p.sel.push(i.n);if(String(i.kg??'').trim())p.kg[i.n]=String(i.kg)});
+  }
+  p.name=String(p.name||'İsimsiz profil');p.id=String(p.id||Date.now());p.img=/^data:image\/jpeg;base64,[\w+\/=]+$/.test(p.img)?p.img:'';p.c=Number(p.c)||0;return p;
+};
+db.profiles=db.profiles.map(fix);
+const toast=m=>{$('#toast').textContent=m;clearTimeout(timer);timer=setTimeout(()=>$('#toast').textContent='',2400)};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch(e){toast('Tarayıcı veriyi kaydedemedi.');return false}};
+const commit=()=>{save();render()};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const me=()=>db.profiles.find(p=>p.id===location.hash.slice(1));
+function ask(title,ok,value,fn){
+  $('#dt').textContent=title;$('#ok').textContent=ok;
+  const i=$('#di');i.hidden=value===null;i.value=value||'';
+  finish=()=>{const v=i.value.trim();if(value!==null&&!v)return i.focus();$('#dlg').close();fn(v)};
+  $('#dlg').showModal();
+}
+$('#ok').onclick=()=>finish();$('#no').onclick=()=>$('#dlg').close();
+$('#di').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();finish()}};
+const btn=(a,v,label,cls='')=>`<button class="${cls}" data-a="${a}" data-v="${esc(v)}">${label}</button>`;
+const av=p=>`<label class="av" title="Profil fotoğrafı seç" style="border-color:${COLORS[p.c%COLORS.length]}">${p.img?`<img src="${p.img}" alt="">`:esc(p.name[0].toLocaleUpperCase('tr'))}<input type="file" class="sr" accept="image/*" data-photo="${esc(p.id)}" aria-label="${esc(p.name)} için fotoğraf seç"></label>`;
+async function photo(input){
+ const f=input.files[0],p=db.profiles.find(x=>x.id===input.dataset.photo);if(!f||!p)return;
+ const url=URL.createObjectURL(f),img=new Image();
+ try{img.src=url;await img.decode();
+  const c=document.createElement('canvas'),s=Math.min(img.width,img.height);c.width=c.height=192;
+  c.getContext('2d').drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,192,192);
+  const old=p.img;p.img=c.toDataURL('image/jpeg',.8);
+  if(save()){render();toast('Fotoğraf kaydedildi')}else p.img=old;
+ }catch(e){toast('Bu resim açılamadı. JPG veya PNG dene.')}
+ URL.revokeObjectURL(url);
+}
+const plates=[['#e5484d',78],['#3b82f6',60],['#ffc933',44]].map(([c,h])=>`<i style="background:${c};height:${h}px"></i>`);
+const home=()=>`<section class="hero"><div class="bar" aria-hidden="true">${plates.join('')}<b></b>${[...plates].reverse().join('')}</div>
+<h1>Değişmiş Grup</h1><p>Kilonu ve setini yaz, gücünü takip et.</p>
+<button class="pri cta" data-a="new"><span>+</span>Profil oluştur</button></section>
+<div class="grid">${db.profiles.map(p=>`<article class="card"><div class="row">${av(p)}<div class="grow"><h2>${esc(p.name)}</h2><small>${p.sel.length} hareket kayıtlı</small></div></div>
+<div class="row" style="margin-top:14px">${btn('open',p.id,'Hareketlerimi gör','pri grow')}${btn('rename',p.id,'Adı düzenle')}${btn('del',p.id,'Sil')}</div></article>`).join('')}</div>
+<p style="margin:24px 0 10px">Kayıtlar bu cihazın tarayıcısında saklanır. Ara sıra yedek al.</p>
+<div class="row">${btn('export','','Yedeği indir')}<label class="btn">Yedek yükle<input type="file" id="file" accept=".json" hidden></label></div>`;
+const box=(p,n,f,label)=>`<div class="box"><small>${label}</small><div class="step">
+<button data-a="step" data-v="${esc(n)}" data-f="${f}" data-d="-1" aria-label="${label} azalt">−</button>
+<input inputmode="${f==='kg'?'decimal':'numeric'}" maxlength="${f==='kg'?7:2}" placeholder="0" aria-label="${esc(n)} ${label}" data-f="${f}" data-n="${esc(n)}" value="${esc(p[f][n]||'')}">
+<button data-a="step" data-v="${esc(n)}" data-f="${f}" data-d="1" aria-label="${label} artır">+</button></div></div>`;
+const head=(p,title,back)=>`<div class="row">${av(p)}<div class="grow"><small>${esc(p.name)}</small><h2>${title}</h2></div>${back}</div>`;
+const mine=p=>`${head(p,'Hareketlerim',btn('home','','Profiller'))}
+<div class="grid">${p.sel.map(n=>`<div class="card"><div class="row"><b class="grow">${esc(n)}</b>${btn('toggle',n,'✕','ghost')}</div><div class="boxes">${box(p,n,'kg','Kilo (kg)')}${box(p,n,'set','Set sayısı')}</div></div>`).join('')}</div>
+${p.sel.length?'':'<p style="margin-bottom:14px">Henüz hareket yok. İlk hareketini ekle.</p>'}
+${btn('tab','pick','+ Hareket ekle')}
+${btn('save','','Kaydet','pri save')}`;
+const pick=p=>`${head(p,'Hareket ekle','')}
+<div class="row" style="margin-top:14px"><input id="search" class="grow" placeholder="Hareket ara...">${btn('custom','','+ Özel hareket')}</div>
+<div class="grid">${[...BASE,...p.custom].map(n=>`<div class="row" data-name="${esc(n)}">${btn('toggle',n,(p.sel.includes(n)?'✓ ':'+ ')+esc(n),'grow'+(p.sel.includes(n)?' on':''))}${p.custom.includes(n)?btn('delCustom',n,'Sil','ghost'):''}</div>`).join('')}</div>
+${btn('save','','Kaydet','pri save')}`;
+function render(){const p=me();$('#app').innerHTML=p?(tab==='pick'?pick(p):mine(p)):home()}
+const actions={
+ new:()=>ask('Yeni profil oluştur','Oluştur','',name=>{const p=fix({id:Date.now().toString(36),name,c:db.profiles.length,sel:[]});db.profiles.push(p);save();location.hash=p.id}),
+ open:v=>{location.hash=v},
+ home:()=>{location.hash=''},
+ rename:v=>{const p=db.profiles.find(x=>x.id===v);ask('Profil adını değiştir','Kaydet',p.name,n=>{p.name=n;commit()})},
+ del:v=>ask('Profil ve tüm kayıtları silinsin mi?','Profili sil',null,()=>{db.profiles=db.profiles.filter(p=>p.id!==v);commit()}),
+ tab:v=>{tab=v;render();scrollTo(0,0)},
+ toggle:(v,p)=>{const has=p.sel.includes(v);p.sel=has?p.sel.filter(n=>n!==v):[...p.sel,v];commit();toast(has?'Çıkarıldı. Tekrar eklersen bilgileri durur.':'Hareket eklendi')},
+ custom:(v,p)=>ask('Yeni hareket veya alet adı','Ekle','',n=>{
+   if([...BASE,...p.custom].some(x=>x.toLocaleLowerCase('tr')===n.toLocaleLowerCase('tr')))return toast('Bu hareket zaten listede.');
+   p.custom.push(n);p.sel.push(n);commit()}),
+ delCustom:(v,p)=>ask(v+' ve kayıtları silinsin mi?','Sil',null,()=>{p.custom=p.custom.filter(n=>n!==v);p.sel=p.sel.filter(n=>n!==v);delete p.kg[v];delete p.set[v];commit()}),
+ save:()=>{if(save()){tab='mine';render();scrollTo(0,0);toast('Kaydedildi ✓')}},
+ step:(v,p,b)=>{const f=b.dataset.f,i=b.parentNode.querySelector('input');
+   let x=Math.max(0,(parseFloat(i.value.replace(',','.'))||0)+b.dataset.d*(f==='kg'?2.5:1));if(f==='set')x=Math.min(99,x);
+   i.value=p[f][v]=String(x).replace('.',',');save()},
+ export:()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}));a.download='demir-defteri-yedek.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)actions[b.dataset.a](b.dataset.v,me(),b)});
+document.addEventListener('input',e=>{const t=e.target;
+ if(t.id==='search'){const q=t.value.toLocaleLowerCase('tr');document.querySelectorAll('[data-name]').forEach(r=>r.hidden=!r.dataset.name.toLocaleLowerCase('tr').includes(q))}
+ else if(t.dataset.n!==undefined){const f=t.dataset.f,p=me();t.value=t.value.replace(f==='kg'?/[^\d.,]/g:/\D/g,'');p[f][t.dataset.n]=t.value;save()}
+});
+document.addEventListener('change',async e=>{
+ if(e.target.dataset.photo!==undefined)return photo(e.target);
+ if(e.target.id!=='file'||!e.target.files[0])return;
+ try{
+   const list=JSON.parse(await e.target.files[0].text()).profiles.map(fix);
+   ask(list.length+' profil yüklensin mi? Aynı profiller yedektekiyle değişir.','Yedeği yükle',null,()=>{db.profiles=db.profiles.filter(p=>!list.some(n=>n.id===p.id)).concat(list);commit()});
+ }catch(err){toast('Bu dosya geçerli bir yedek değil.')}
+ e.target.value='';
+});
+addEventListener('hashchange',()=>{tab='mine';render();scrollTo(0,0)});
+render();
+</script>
+</body>
+</html>
