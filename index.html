@@ -104,7 +104,7 @@ const home=()=>`<section class="hero"><div class="bar" aria-hidden="true">${plat
 <button class="pri cta" data-a="new"><span>+</span>Profil oluştur</button></section>
 <div class="grid">${db.profiles.map(p=>`<article class="card"><div class="row">${av(p)}<div class="grow"><h2>${esc(p.name)}</h2><small>${p.sel.length} hareket kayıtlı</small></div></div>
 <div class="row" style="margin-top:14px">${btn('open',p.id,'Hareketlerimi gör','pri grow')}${btn('rename',p.id,'Adı düzenle')}${btn('del',p.id,'Sil')}</div></article>`).join('')}</div>
-<p style="margin:24px 0 10px">Kayıtlar bu cihazın tarayıcısında saklanır. Ara sıra yedek al.</p>
+<p style="margin:24px 0 10px">Kayıtlar buluta eşitlenir, her cihazda görünür. Ara sıra yedek al.</p>
 <div class="row">${btn('export','','Yedeği indir')}<label class="btn">Yedek yükle<input type="file" id="file" accept=".json" hidden></label></div>`;
 const box=(p,n,f,label)=>`<div class="box"><small>${label}</small><div class="step">
 <button data-a="step" data-v="${esc(n)}" data-f="${f}" data-d="-1" aria-label="${label} azalt">−</button>
@@ -130,6 +130,7 @@ const actions={
  tab:v=>{tab=v;render();scrollTo(0,0)},
  toggle:(v,p)=>{const has=p.sel.includes(v);p.sel=has?p.sel.filter(n=>n!==v):[...p.sel,v];commit();toast(has?'Çıkarıldı. Tekrar eklersen bilgileri durur.':'Hareket eklendi')},
  custom:(v,p)=>ask('Yeni hareket veya alet adı','Ekle','',n=>{
+   if(/[.#$\/\[\]]/.test(n))return toast('Adda . # $ / [ ] kullanma.');
    if([...BASE,...p.custom].some(x=>x.toLocaleLowerCase('tr')===n.toLocaleLowerCase('tr')))return toast('Bu hareket zaten listede.');
    p.custom.push(n);p.sel.push(n);commit()}),
  delCustom:(v,p)=>ask(v+' ve kayıtları silinsin mi?','Sil',null,()=>{p.custom=p.custom.filter(n=>n!==v);p.sel=p.sel.filter(n=>n!==v);delete p.kg[v];delete p.set[v];commit()}),
@@ -225,7 +226,7 @@ try {
    if(value===null)delete merged[id];else merged[id]=JSON.parse(value);
   }
   const ps=Object.values(merged).filter(p=>p&&typeof p==='object'&&p.id);
-  last=map(ps);window.cloudApply(ps);
+  window.cloudApply(ps);last=map(ps);
   status.textContent='Bulut bağlantısı açık';
   if(Object.keys(pending).length)schedule();
  },error=>{
