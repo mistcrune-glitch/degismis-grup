@@ -31,6 +31,8 @@ input{width:100%;min-width:0}
 .cta span{width:46px;height:46px;border-radius:50%;background:#191300;color:var(--y);font-size:30px;display:grid;place-items:center;transition:.3s}
 .cta:hover span{transform:rotate(90deg)}
 .av{width:48px;height:48px;border-radius:50%;flex:none;display:grid;place-items:center;font:800 24px 'Barlow Condensed';border:6px solid}
+.boxes .box:first-child{grid-column:1/-1}h3{margin-top:18px;color:var(--y)}
+details{margin-top:10px}summary{cursor:pointer;font-weight:700;padding:8px 0}.line{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px solid var(--line);font-size:15px}.line span:first-child{min-width:0;overflow-wrap:anywhere}.line span:last-child{text-align:right;color:var(--mut)}.story p{margin-top:9px;color:var(--txt)}.up{color:#4ade80}.down{color:#ff7b7f}
 .boxes{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:10px}
 .box{background:#11131a;border:1px solid var(--line);border-radius:14px;padding:5px;text-align:center}
 .box:focus-within{border-color:var(--y)}
@@ -47,7 +49,7 @@ dialog{margin:auto;width:min(390px,92vw);background:#1f232e;color:var(--txt);bor
 dialog::backdrop{background:#000b}
 #toast{position:fixed;left:16px;right:16px;bottom:24px;max-width:420px;margin:auto;background:var(--y);color:#191300;padding:12px;border-radius:14px;text-align:center;font-weight:700}
 #toast:empty,[hidden]{display:none!important}
-@media(max-width:360px){.boxes{grid-template-columns:1fr}}
+
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -58,12 +60,13 @@ dialog::backdrop{background:#000b}
 <div id="toast" role="status"></div>
 <script>
 const $=s=>document.querySelector(s),KEY='demirdefteri';
-const BASE=['Bench Press','Chest Press','Incline Press','Cable Fly','Lat Pulldown','Seated Row','Deadlift','Shoulder Press','Lateral Raise','Biceps Curl','Dumbbell Curl','Triceps Pushdown','Squat','Leg Press','Leg Extension','Leg Curl'];
+const GROUPS={"Göğüs":["Bench Press","Chest Press","Incline Press","Cable Fly","Dumbbell Press","Incline Dumbbell Press","Decline Bench Press","Smith Bench Press","Incline Chest Press","Pec Deck","Dumbbell Fly","Cable Crossover","Push Up","Dips"],"Sırt":["Lat Pulldown","Seated Row","Deadlift","Close Grip Pulldown","Pull Up","Chin Up","Assisted Pull Up","Barbell Row","Dumbbell Row","T-Bar Row","Cable Row","Machine Row","Straight Arm Pulldown","Pullover","Back Extension"],"Omuz":["Shoulder Press","Lateral Raise","Dumbbell Shoulder Press","Military Press","Arnold Press","Cable Lateral Raise","Front Raise","Rear Delt Fly","Reverse Pec Deck","Face Pull","Upright Row","Shrug"],"Biceps ve ön kol":["Biceps Curl","Dumbbell Curl","Barbell Curl","EZ Bar Curl","Hammer Curl","Preacher Curl","Incline Dumbbell Curl","Cable Curl","Concentration Curl","Wrist Curl","Reverse Curl"],"Triceps":["Triceps Pushdown","Rope Pushdown","Overhead Triceps Extension","Skull Crusher","Close Grip Bench Press","Triceps Kickback","Triceps Dip Machine"],"Bacak ve kalça":["Squat","Leg Press","Leg Extension","Leg Curl","Smith Squat","Hack Squat","Front Squat","Goblet Squat","Bulgarian Split Squat","Lunge","Romanian Deadlift","Seated Leg Curl","Hip Thrust","Glute Kickback","Hip Abduction","Hip Adduction","Standing Calf Raise","Seated Calf Raise"],"Karın":["Crunch","Cable Crunch","Ab Machine","Leg Raise","Hanging Leg Raise","Russian Twist","Plank","Ab Wheel"]};
+const BASE=Object.values(GROUPS).flat();
 const COLORS=['#e5484d','#3b82f6','#d99a06','#2fa866','#8b5cf6','#e0679b'];
 let db={profiles:[]},tab='mine',finish,timer;
 try{db=JSON.parse(localStorage.getItem(KEY))||db}catch(e){}
 const fix=p=>{
-  p.custom=Array.isArray(p.custom)?p.custom:[];p.kg=p.kg||{};p.set=p.set||{};
+  p.custom=Array.isArray(p.custom)?p.custom:[];p.kg=p.kg||{};p.set=p.set||{};p.rep=p.rep||{};p.history=Array.isArray(p.history)?p.history:[];
   if(!Array.isArray(p.sel)){
     p.sel=Object.keys(p.kg);
     const old=(p.log||[]).flatMap(w=>w.items||[]).concat(p.draft||[]);
@@ -101,27 +104,86 @@ async function photo(input){
 const plates=[['#e5484d',78],['#3b82f6',60],['#ffc933',44]].map(([c,h])=>`<i style="background:${c};height:${h}px"></i>`);
 const home=()=>`<section class="hero"><div class="bar" aria-hidden="true">${plates.join('')}<b></b>${[...plates].reverse().join('')}</div>
 <h1>Değişmiş Grup</h1><p>Kilonu ve setini yaz, gücünü takip et.</p>
-<button class="pri cta" data-a="new"><span>+</span>Profil oluştur</button></section>
+<button class="pri cta" data-a="new"><span>+</span>Profil oluştur</button><br><button data-a="past" style="margin-top:14px">📅 Geçmiş</button> <button data-a="stats" style="margin-top:14px">📊 Analiz</button></section>
 <div class="grid">${db.profiles.map(p=>`<article class="card"><div class="row">${av(p)}<div class="grow"><h2>${esc(p.name)}</h2><small>${p.sel.length} hareket kayıtlı</small></div></div>
 <div class="row" style="margin-top:14px">${btn('open',p.id,'Hareketlerimi gör','pri grow')}${btn('rename',p.id,'Adı düzenle')}${btn('del',p.id,'Sil')}</div></article>`).join('')}</div>
 <p style="margin:24px 0 10px">Kayıtlar buluta eşitlenir, her cihazda görünür. Ara sıra yedek al.</p>
 <div class="row">${btn('export','','Yedeği indir')}<label class="btn">Yedek yükle<input type="file" id="file" accept=".json" hidden></label></div>`;
 const box=(p,n,f,label)=>`<div class="box"><small>${label}</small><div class="step">
 <button data-a="step" data-v="${esc(n)}" data-f="${f}" data-d="-1" aria-label="${label} azalt">−</button>
-<input inputmode="${f==='kg'?'decimal':'numeric'}" maxlength="${f==='kg'?7:2}" placeholder="0" aria-label="${esc(n)} ${label}" data-f="${f}" data-n="${esc(n)}" value="${esc(p[f][n]||'')}">
+<input inputmode="${f==='kg'?'decimal':'numeric'}" maxlength="${f==='kg'?7:f==='rep'?3:2}" placeholder="0" aria-label="${esc(n)} ${label}" data-f="${f}" data-n="${esc(n)}" value="${esc(p[f][n]||'')}">
 <button data-a="step" data-v="${esc(n)}" data-f="${f}" data-d="1" aria-label="${label} artır">+</button></div></div>`;
 const head=(p,title,back)=>`<div class="row">${av(p)}<div class="grow"><small>${esc(p.name)}</small><h2>${title}</h2></div>${back}</div>`;
-const mine=p=>`${head(p,'Hareketlerim',btn('home','','Profiller'))}
-<div class="grid">${p.sel.map(n=>`<div class="card"><div class="row"><b class="grow">${esc(n)}</b>${btn('toggle',n,'✕','ghost')}</div><div class="boxes">${box(p,n,'kg','Kilo (kg)')}${box(p,n,'set','Set sayısı')}</div></div>`).join('')}</div>
+const mine=p=>`${head(p,'Bugünkü antrenman',btn('home','','Profiller'))}
+<div class="grid">${p.sel.map(n=>`<div class="card"><div class="row"><b class="grow">${esc(n)}</b>${btn('toggle',n,'✕','ghost')}</div><div class="boxes">${box(p,n,'kg','Kilo (kg)')}${box(p,n,'set','Set sayısı')}${box(p,n,'rep','Tekrar')}</div></div>`).join('')}</div>
 ${p.sel.length?'':'<p style="margin-bottom:14px">Henüz hareket yok. İlk hareketini ekle.</p>'}
 ${btn('tab','pick','+ Hareket ekle')}
-${btn('save','','Kaydet','pri save')}`;
+${btn('save','','Kaydet','save')}
+${p.sel.length?btn('finish','','✓ Günü bitir','pri save'):''}`;
 const pick=p=>`${head(p,'Hareket ekle','')}
 <div class="row" style="margin-top:14px"><input id="search" class="grow" placeholder="Hareket ara...">${btn('custom','','+ Özel hareket')}</div>
-<div class="grid">${[...BASE,...p.custom].map(n=>`<div class="row" data-name="${esc(n)}">${btn('toggle',n,(p.sel.includes(n)?'✓ ':'+ ')+esc(n),'grow'+(p.sel.includes(n)?' on':''))}${p.custom.includes(n)?btn('delCustom',n,'Sil','ghost'):''}</div>`).join('')}</div>
+${Object.entries({...GROUPS,'Özel hareketlerim':p.custom.filter(n=>!BASE.includes(n))}).filter(([,l])=>l.length).map(([g,l])=>`<section data-group><h3>${g}</h3><div class="grid">${l.map(n=>`<div class="row" data-name="${esc(n)}">${btn('toggle',n,(p.sel.includes(n)?'✓ ':'+ ')+esc(n),'grow'+(p.sel.includes(n)?' on':''))}${g==='Özel hareketlerim'?btn('delCustom',n,'Sil','ghost'):''}</div>`).join('')}</div></section>`).join('')}
 ${btn('save','','Kaydet','pri save')}`;
-function render(){const p=me();$('#app').innerHTML=p?(tab==='pick'?pick(p):mine(p)):home()}
+const day=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const nice=d=>new Date(d+'T12:00').toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric',weekday:'long'});
+const num=v=>parseFloat(String(v).replace(',','.'));
+function days(p){
+ const last={};
+ return [...p.history].sort((a,b)=>a.d.localeCompare(b.d)).map(h=>{
+  const lines=(h.items||[]).map(i=>{
+   const old=last[i.n],now=num(i.kg);let diff='';
+   if(old!==undefined&&now&&now!==num(old))diff=`<b class="${now>num(old)?'up':'down'}">${now>num(old)?'↑':'↓'} ${esc(old)} → ${esc(i.kg)} kg</b>`;
+   if(now)last[i.n]=i.kg;
+   return `<div class="line"><span>${esc(i.n)}${diff?'<br>'+diff:''}</span><span>${esc(i.kg||'0')} kg<br>${esc(i.set||'0')} set × ${esc(i.rep||'0')} tekrar</span></div>`;
+  }).join('');
+  return {d:h.d,lines};
+ }).reverse();
+}
+const past=()=>`<div class="row"><h2 class="grow">Geçmiş</h2>${btn('home','','Profiller')}</div>
+<div class="grid" style="align-items:start">${db.profiles.map(p=>`<article class="card"><div class="row">${av(p)}<h2 class="grow">${esc(p.name)}</h2></div>
+${days(p).map((h,i)=>`<details data-k="${esc(p.id)}|${esc(h.d)}" ${i?'':'open'}><summary>${esc(nice(h.d))}</summary>${h.lines}</details>`).join('')||'<p style="margin-top:10px">Henüz bitirilen gün yok.</p>'}</article>`).join('')}</div>`;
+const short=d=>new Date(d+'T12:00').toLocaleDateString('tr-TR',{day:'numeric',month:'long'});
+const fmt=x=>String(Math.round(x*100)/100).replace('.',',');
+function story(p){
+ const hs=[...p.history].sort((a,b)=>a.d.localeCompare(b.d)),name=`<b>${esc(p.name)}</b>`;
+ if(!hs.length)return `<p>${name} henüz hiç gün bitirmedi. Hikâyesi ilk antrenmanla başlayacak.</p>`;
+ const moves={};
+ hs.forEach(h=>(h.items||[]).forEach(i=>{const kg=num(i.kg);if(kg>0)(moves[i.n]=moves[i.n]||[]).push({kg,rep:num(i.rep)||0})}));
+ const all=Object.entries(moves).filter(([,l])=>l.length>1).map(([n,l])=>({n:esc(n),a:l[0],b:l[l.length-1],d:l[l.length-1].kg-l[0].kg}));
+ const up=all.filter(m=>m.d>0).sort((a,b)=>b.d/b.a.kg-a.d/a.a.kg),down=all.filter(m=>m.d<0),same=all.filter(m=>!m.d);
+ const reps=same.filter(m=>m.a.rep&&m.b.rep>m.a.rep),flat=same.filter(m=>!reps.includes(m));
+ const since=new Date();since.setDate(since.getDate()-6);
+ const week=hs.filter(h=>new Date(h.d+'T23:59')>=since).length;
+ let out=`<p>${name} yolculuğuna ${short(hs[0].d)} günü başladı ve toplam <b>${hs.length} gün</b> antrenman kaydetti. ${week?`Son 7 günde ${week} kez salondaydı.`:`Son antrenmanı ${short(hs[hs.length-1].d)}; bir haftadır kayıt yok.`}</p>`;
+ if(!all.length)return out+'<p>Artışları görmek için aynı hareketi en az iki farklı günde kaydetmek gerekiyor.</p>';
+ if(up.length){const m=up[0];out+=`<p>🏆 Yıldız hareketi <b>${m.n}</b>: ${fmt(m.a.kg)} kg ile başladı, ${fmt(m.b.kg)} kg'a çıktı <b class="up">(+${fmt(m.d)} kg, %${Math.round(m.d/m.a.kg*100)})</b>.</p>`}
+ if(up.length>1)out+=`<p>📈 Yükselenler: ${up.slice(1,5).map(m=>`${m.n} ${fmt(m.a.kg)} → ${fmt(m.b.kg)} kg`).join(', ')}${up.length>5?` ve ${up.length-5} hareket daha`:''}.</p>`;
+ if(reps.length)out+=`<p>🔁 Aynı kiloda daha çok tekrar: ${reps.map(m=>`${m.n} ${m.a.rep} → ${m.b.rep}`).join(', ')}.</p>`;
+ if(down.length)out+=`<p>📉 Kilosu düşenler: ${down.map(m=>`${m.n} <span class="down">${fmt(m.a.kg)} → ${fmt(m.b.kg)} kg</span>`).join(', ')}.</p>`;
+ if(flat.length)out+=`<p>⏸️ Yerinde sayanlar: ${flat.map(m=>m.n).join(', ')}.</p>`;
+ return out;
+}
+const analysis=()=>`<div class="row"><h2 class="grow">Analiz</h2>${btn('home','','Profiller')}</div>
+<div class="grid" style="align-items:start">${db.profiles.map(p=>`<article class="card story"><div class="row">${av(p)}<h2 class="grow">${esc(p.name)}</h2></div>${story(p)}</article>`).join('')||'<p>Henüz profil yok.</p>'}</div>`;
+function render(){
+ if(location.hash==='#analiz'){$('#app').innerHTML=analysis();return}
+ if(location.hash==='#gecmis'){
+  const seen={};document.querySelectorAll('[data-k]').forEach(d=>seen[d.dataset.k]=d.open);
+  $('#app').innerHTML=past();
+  document.querySelectorAll('[data-k]').forEach(d=>{if(d.dataset.k in seen)d.open=seen[d.dataset.k]});return}
+ const p=me();$('#app').innerHTML=p?(tab==='pick'?pick(p):mine(p)):home()}
 const actions={
+ past:()=>{location.hash='gecmis'},
+ stats:()=>{location.hash='analiz'},
+ finish:(v,p)=>{
+  const items=p.sel.map(n=>({n,kg:p.kg[n]||'',set:p.set[n]||'',rep:p.rep[n]||''})).filter(i=>i.kg||i.set||i.rep);
+  if(!items.length)return toast('Önce kilo, set veya tekrar yaz.');
+  const id=p.id;
+  ask('Gün bitirilsin mi?','Bitir',null,()=>{
+   const q=db.profiles.find(x=>x.id===id);if(!q)return;
+   const d=day();q.history=q.history.filter(h=>h.d!==d).concat({d,items});
+   if(save()){location.hash='gecmis';toast('Gün kaydedildi ✓')}});
+ },
  new:()=>ask('Yeni profil oluştur','Oluştur','',name=>{const p=fix({id:Date.now().toString(36),name,c:db.profiles.length,sel:[]});db.profiles.push(p);save();location.hash=p.id}),
  open:v=>{location.hash=v},
  home:()=>{location.hash=''},
@@ -133,7 +195,7 @@ const actions={
    if(/[.#$\/\[\]]/.test(n))return toast('Adda . # $ / [ ] kullanma.');
    if([...BASE,...p.custom].some(x=>x.toLocaleLowerCase('tr')===n.toLocaleLowerCase('tr')))return toast('Bu hareket zaten listede.');
    p.custom.push(n);p.sel.push(n);commit()}),
- delCustom:(v,p)=>ask(v+' ve kayıtları silinsin mi?','Sil',null,()=>{p.custom=p.custom.filter(n=>n!==v);p.sel=p.sel.filter(n=>n!==v);delete p.kg[v];delete p.set[v];commit()}),
+ delCustom:(v,p)=>ask(v+' ve kayıtları silinsin mi?','Sil',null,()=>{p.custom=p.custom.filter(n=>n!==v);p.sel=p.sel.filter(n=>n!==v);delete p.kg[v];delete p.set[v];delete p.rep[v];commit()}),
  save:()=>{if(save()){tab='mine';render();scrollTo(0,0);toast('Kaydedildi ✓')}},
  step:(v,p,b)=>{const f=b.dataset.f,i=b.parentNode.querySelector('input');
    let x=Math.max(0,(parseFloat(i.value.replace(',','.'))||0)+b.dataset.d*(f==='kg'?2.5:1));if(f==='set')x=Math.min(99,x);
@@ -142,7 +204,7 @@ const actions={
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)actions[b.dataset.a](b.dataset.v,me(),b)});
 document.addEventListener('input',e=>{const t=e.target;
- if(t.id==='search'){const q=t.value.toLocaleLowerCase('tr');document.querySelectorAll('[data-name]').forEach(r=>r.hidden=!r.dataset.name.toLocaleLowerCase('tr').includes(q))}
+ if(t.id==='search'){const q=t.value.toLocaleLowerCase('tr');document.querySelectorAll('[data-name]').forEach(r=>r.hidden=!r.dataset.name.toLocaleLowerCase('tr').includes(q));document.querySelectorAll('[data-group]').forEach(g=>g.hidden=!g.querySelector('[data-name]:not([hidden])'))}
  else if(t.dataset.n!==undefined){const f=t.dataset.f,p=me();t.value=t.value.replace(f==='kg'?/[^\d.,]/g:/\D/g,'');p[f][t.dataset.n]=t.value;save()}
 });
 document.addEventListener('change',async e=>{
