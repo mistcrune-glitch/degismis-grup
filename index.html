@@ -67,6 +67,19 @@ dialog::backdrop{background:#000c;backdrop-filter:blur(4px)}
 #toast{position:fixed;left:16px;right:16px;bottom:100px;max-width:420px;margin:auto;background:var(--txt);color:var(--bg);padding:13px;border-radius:16px;text-align:center;font-weight:700;z-index:3}
 #toast:empty,[hidden]{display:none!important}
 #cloudState{text-align:center;padding:16px;font-size:12px;color:var(--mut)}
+summary .av{width:44px;height:44px;font-size:18px}summary h2+small{font-weight:500}details>summary{padding:6px 0}
+.measures{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:4px 0 12px}.measures label{font-size:13px;color:var(--mut)}.measures input{background:var(--alt);font-weight:800;font-size:20px;margin-top:4px}
+.body{margin-top:0}
+.rings{display:flex;gap:14px;overflow-x:auto;padding:4px 2px 18px}.rings button{flex-direction:column;background:none;border:0;padding:0;width:84px;flex:none;font-size:13px;gap:6px}.rings .av{width:76px;height:76px;font-size:28px;border:0;box-shadow:0 0 0 2px var(--bg),0 0 0 5px var(--acc);margin:5px}.rings span:last-child{max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#story{position:fixed;inset:0;z-index:5;background:#000;display:flex;justify-content:center}
+.frame{width:100%;max-width:460px;display:flex;flex-direction:column;gap:12px;padding:calc(12px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));background:linear-gradient(165deg,color-mix(in srgb,var(--acc) 30%,var(--card)),var(--card) 60%);min-height:0}
+.bars{display:flex;gap:3px}.bars i{flex:1;height:3px;border-radius:3px;background:#8886;overflow:hidden}.bars i.done{background:var(--txt)}.bars i.now:after{content:"";display:block;height:100%;background:var(--txt);animation:fill 7s linear forwards}
+@keyframes fill{from{width:0}to{width:100%}}
+.slide{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;justify-content:safe center;gap:14px;text-align:center;cursor:pointer}
+.slide h2{font-size:30px}.slide p{color:var(--txt)}.slide big{display:block;font-size:64px;font-weight:800;line-height:1.1;letter-spacing:-.04em}
+.minmax{display:grid;grid-template-columns:1fr 1fr;gap:10px}.minmax div{background:#8882;border-radius:18px;padding:12px}.minmax b{font-size:26px}
+.spark{width:100%;height:90px;flex:none;stroke:var(--acc);stroke-width:3}.spark polyline{vector-effect:non-scaling-stroke}
+.slide .line{text-align:left;flex:none}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -74,6 +87,7 @@ dialog::backdrop{background:#000c;backdrop-filter:blur(4px)}
 <main id="app"></main>
 <dialog id="dlg"><b id="dt"></b><input id="di" maxlength="30" style="margin-top:14px">
 <div class="row" style="margin-top:14px;justify-content:flex-end"><button id="no">Vazgeç</button><button id="ok" class="pri"></button></div></dialog>
+<div id="story" hidden></div>
 <div id="toast" role="status"></div>
 <script>
 const $=s=>document.querySelector(s),KEY='demirdefteri';
@@ -85,7 +99,7 @@ const COLORS=['#e5484d','#3b82f6','#d99a06','#2fa866','#8b5cf6','#e0679b'];
 let db={profiles:[]},tab='mine',finish,timer;
 try{db=JSON.parse(localStorage.getItem(KEY))||db}catch(e){}
 const fix=p=>{
-  p.custom=Array.isArray(p.custom)?p.custom:[];p.kg=p.kg||{};p.set=p.set||{};p.rep=p.rep||{};p.history=Array.isArray(p.history)?p.history:[];
+  p.custom=Array.isArray(p.custom)?p.custom:[];p.kg=p.kg||{};p.set=p.set||{};p.rep=p.rep||{};p.history=Array.isArray(p.history)?p.history:[];p.body=p.body||{};p.bodyLog=Array.isArray(p.bodyLog)?p.bodyLog:[];
   if(!Array.isArray(p.sel)){
     p.sel=Object.keys(p.kg);
     const old=(p.log||[]).flatMap(w=>w.items||[]).concat(p.draft||[]);
@@ -122,7 +136,7 @@ async function photo(input){
 }
 const day=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const nice=d=>new Date(d+'T12:00').toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric',weekday:'long'});
-const short=d=>new Date(d+'T12:00').toLocaleDateString('tr-TR',{day:'numeric',month:'long'});
+const short=d=>new Date(d+'T12:00').toLocaleDateString('tr-TR',{day:'numeric',month:'long',...(d.slice(0,4)!==String(new Date().getFullYear())&&{year:'numeric'})});
 const num=v=>parseFloat(String(v).replace(',','.'));
 const fmt=x=>String(Math.round(x*100)/100).replace('.',',');
 const low=s=>s.toLocaleLowerCase('tr');
@@ -151,6 +165,7 @@ const step=(p,n,f,label)=>`<div class="tile"><small>${label}</small>
 <input inputmode="${f==='kg'?'decimal':'numeric'}" maxlength="${f==='kg'?7:f==='rep'?3:2}" placeholder="0" aria-label="${esc(n)} ${label}" data-f="${f}" data-n="${esc(n)}" value="${esc(p[f][n]||'')}">
 <button data-a="step" data-v="${esc(n)}" data-f="${f}" data-d="-1" aria-label="${label} azalt">−</button></div>`;
 const mine=p=>`${header(esc(p.name),nice(day()),av(p))}
+${bodyForm(p)}
 ${p.sel.map(n=>`<div class="ex"><div class="row"><h2 class="grow">${esc(n)}</h2>${btn('toggle',n,'×','x')}</div><div class="tiles">${step(p,n,'kg','Kilo (kg)')}${step(p,n,'set','Set')}${step(p,n,'rep','Tekrar')}</div></div>`).join('')}
 ${p.sel.length?'':'<p style="padding:20px 0">Henüz hareket yok.</p>'}
 ${btn('tab','pick',icon(ICON.plus)+'Hareket ekle','wide')}
@@ -173,36 +188,70 @@ function days(p){
  }).reverse();
 }
 const dayDel=(p,d)=>`<button class="x" data-a="delDay" data-v="${esc(p.id)}" data-day="${esc(d)}" aria-label="${esc(short(d))} kaydını sil">×</button>`;
-const past=()=>`${header('Geçmiş','Bitirilen antrenmanlar')}
-${db.profiles.map(p=>`<section style="margin-bottom:22px"><div class="item">${face(p)}<h2 class="grow">${esc(p.name)}</h2></div>
-${days(p).map((h,i)=>`<details data-k="${esc(p.id)}|${esc(h.d)}" ${i?'':'open'}><summary><span class="grow">${esc(nice(h.d))}</span>${dayDel(p,h.d)}</summary>${h.lines}</details>`).join('')||'<p class="card">Henüz bitirilen gün yok.</p>'}</section>`).join('')}`;
+const monthName=m=>new Date(m+'-15T12:00').toLocaleDateString('tr-TR',{month:'long',year:'numeric'});
+const past=()=>`${header('Geçmiş','Açmak için isme dokun')}
+${db.profiles.map(p=>{const months={};days(p).forEach(h=>(months[h.d.slice(0,7)]=months[h.d.slice(0,7)]||[]).push(h));
+return `<details data-k="h|${esc(p.id)}"><summary>${face(p)}<span class="grow"><h2>${esc(p.name)}</h2><small>${p.history.length} antrenman</small></span></summary>
+${Object.entries(months).map(([m,list])=>`<details data-k="h|${esc(p.id)}|${esc(m)}"><summary><span class="grow">${esc(monthName(m))}</span><small>${list.length} gün</small></summary>
+${list.map(h=>`<details data-k="h|${esc(p.id)}|${esc(h.d)}"><summary><span class="grow">${esc(nice(h.d))}</span>${dayDel(p,h.d)}</summary>${h.lines}</details>`).join('')}</details>`).join('')||'<p style="padding:0 0 14px">Henüz bitirilen gün yok.</p>'}</details>`}).join('')||'<p>Henüz profil yok.</p>'}`;
 
-function story(p){
- const hs=[...p.history].sort((a,b)=>a.d.localeCompare(b.d)),name=`<b>${esc(p.name)}</b>`;
- if(!hs.length)return `<p>${name} henüz hiç gün bitirmedi.</p>`;
- const moves={};
- hs.forEach(h=>(h.items||[]).forEach(i=>{const kg=num(i.kg);if(kg>0)(moves[i.n]=moves[i.n]||[]).push({kg,rep:num(i.rep)||0})}));
- const all=Object.entries(moves).filter(([,l])=>l.length>1).map(([n,l])=>({n:esc(n),a:l[0],b:l[l.length-1],d:l[l.length-1].kg-l[0].kg}));
- const up=all.filter(m=>m.d>0).sort((a,b)=>b.d/b.a.kg-a.d/a.a.kg),down=all.filter(m=>m.d<0),same=all.filter(m=>!m.d);
- const reps=same.filter(m=>m.a.rep&&m.b.rep>m.a.rep),flat=same.filter(m=>!reps.includes(m));
- const since=new Date();since.setDate(since.getDate()-6);since.setHours(0,0,0,0);
- const week=hs.filter(h=>new Date(h.d+'T12:00')>=since).length;
- let out=`<p>${name} ilk kaydını ${short(hs[0].d)} günü girdi, toplam <b>${hs.length} gün</b> çalıştı. ${week?`Son 7 günde ${week} kez salondaydı.`:`Son antrenmanı ${short(hs[hs.length-1].d)}; bir haftadır kayıt yok.`}</p>`;
- if(!all.length)return out+'<p>Artışlar, aynı hareket iki farklı günde kaydedilince görünür.</p>';
- if(up.length){const m=up[0];out+=`<p>En büyük çıkış <b>${m.n}</b> hareketinde: ${fmt(m.a.kg)} kg ile başladı, ${fmt(m.b.kg)} kg'a çıktı <b class="up">(+${fmt(m.d)} kg, %${Math.round(m.d/m.a.kg*100)})</b>.</p>`}
- if(up.length>1)out+=`<p>Yükselen diğerleri: ${up.slice(1,5).map(m=>`${m.n} ${fmt(m.a.kg)} → ${fmt(m.b.kg)} kg`).join(', ')}${up.length>5?` ve ${up.length-5} hareket daha`:''}.</p>`;
- if(reps.length)out+=`<p>Aynı kiloda tekrarı artanlar: ${reps.map(m=>`${m.n} ${m.a.rep} → ${m.b.rep}`).join(', ')}.</p>`;
- if(down.length)out+=`<p>Kilosu düşenler: ${down.map(m=>`${m.n} <span class="down">${fmt(m.a.kg)} → ${fmt(m.b.kg)} kg</span>`).join(', ')}.</p>`;
- if(flat.length)out+=`<p>Yerinde sayanlar: ${flat.map(m=>m.n).join(', ')}.</p>`;
+function records(p){
+ const m={};
+ [...p.history].sort((a,b)=>a.d.localeCompare(b.d)).forEach(h=>(h.items||[]).forEach(i=>{const kg=num(i.kg);if(kg>0)(m[i.n]=m[i.n]||[]).push({d:h.d,kg,set:i.set,rep:i.rep})}));
+ return Object.entries(m).map(([n,l])=>{
+  const min=Math.min(...l.map(x=>x.kg)),top=l.reduce((a,b)=>b.kg>a.kg?b:a);
+  return {n,l,min,max:top.kg,top,first:l[0],last:l[l.length-1],gain:l[l.length-1].kg-l[0].kg};
+ }).sort((a,b)=>b.gain/b.first.kg-a.gain/a.first.kg);
+}
+const BODY=[['weight','Vücut ağırlığı','kg'],['height','Boy','cm'],['biceps','Biceps','cm'],['chest','Göğüs','cm'],['shoulder','Omuz','cm'],['waist','Bel','cm'],['leg','Bacak','cm']];
+const bodyForm=p=>`<details data-k="body|${esc(p.id)}" class="body"><summary><span class="grow">Vücut ölçülerim</span><small>${p.body.weight?esc(p.body.weight)+' kg':''}</small></summary>
+<div class="measures">${BODY.map(([k,l,u])=>`<label>${l} (${u})<input inputmode="decimal" maxlength="6" data-body="${k}" value="${esc(p.body[k]||'')}" placeholder="0"></label>`).join('')}</div>
+<p style="padding:0 0 14px;font-size:13px">Yazdıkça kaydedilir.</p></details>`;
+const spark=l=>{if(l.length<2)return '';const v=l.map(x=>x.kg),lo=Math.min(...v),r=Math.max(...v)-lo||1;
+ return `<svg class="spark" viewBox="0 0 300 90" preserveAspectRatio="none" aria-hidden="true"><polyline points="${v.map((x,i)=>`${5+i*290/(v.length-1)},${80-(x-lo)/r*70}`).join(' ')}"/></svg>`};
+function slides(p){
+ const r=records(p),ds=p.history.map(h=>h.d).sort(),out=[];
+ out.push(ds.length?`<p>${short(ds[0])} gününden beri</p><big>${ds.length}</big><h2>antrenman bitirdin</h2><p>Sağa dokun, hareketlerine bakalım.</p>`:'<h2>Henüz bitirilen gün yok</h2><p>Bir antrenmanı "Günü bitir" ile kaydet, hikâyen başlasın.</p>');
+ r.forEach(m=>{const up=m.last.kg-m.first.kg;
+  out.push(`<h2>${esc(m.n)}</h2>
+  <p>${m.l.length<2?`İlk kaydın ${fmt(m.first.kg)} kg.`:up>0?`${fmt(m.first.kg)} kg ile başladın, ${fmt(m.last.kg)} kg'a yükseldin.`:up<0?`${fmt(m.first.kg)} kg ile başladın, şu an ${fmt(m.last.kg)} kg.`:`${fmt(m.last.kg)} kg'da devam ediyorsun.`}</p>
+  <big class="${up<0?'down':'up'}">${up>0?'+':''}${fmt(up)} kg</big>
+  <div class="minmax"><div><small>En düşük</small><b>${fmt(m.min)} kg</b></div><div><small>En yüksek</small><b>${fmt(m.max)} kg</b></div></div>
+  ${spark(m.l)}<p>Rekorun ${short(m.top.d)} günü: ${esc(m.top.set||'0')} set × ${esc(m.top.rep||'0')} tekrar.</p>`)});
+ const body=BODY.filter(([k])=>p.body[k]);
+ if(body.length)out.push(`<h2>Vücut ölçülerin</h2>${body.map(([k,l,u])=>{const first=p.bodyLog.map(x=>x[k]).find(Boolean),d=num(p.body[k])-num(first);
+  return `<div class="line"><span>${l}</span><span><b>${esc(p.body[k])} ${u}</b>${d?`ilk kayıttan ${d>0?'+':''}${fmt(d)}`:''}</span></div>`}).join('')}`);
+ if(r.length)out.push(`<h2>Bütün rekorların</h2><div class="scroll">${r.map(m=>`<div class="line"><span>${esc(m.n)}</span><span><b>${fmt(m.max)} kg</b>en düşük ${fmt(m.min)}</span></div>`).join('')}</div>`);
  return out;
 }
-function meters(p){
- const m={};[...p.history].sort((a,b)=>a.d.localeCompare(b.d)).forEach(h=>(h.items||[]).forEach(i=>{const kg=num(i.kg);if(kg>0)m[i.n]=kg}));
- const list=Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,5);if(!list.length)return '';
- return `<h3>Güncel en ağır kilolar</h3>${list.map(([n,kg])=>`<div class="meter"><div><span>${esc(n)}</span><b>${fmt(kg)} kg</b></div><i style="--w:${Math.round(kg/list[0][1]*100)}%"></i></div>`).join('')}`;
+let tale=null,taleTimer;
+function showSlide(i){
+ clearTimeout(taleTimer);
+ if(i>=tale.s.length)return closeStory();
+ tale.i=Math.max(0,i);
+ const auto=!matchMedia('(prefers-reduced-motion:reduce)').matches&&tale.i<tale.s.length-1;
+ $('#story').innerHTML=`<div class="frame"><div class="bars">${tale.s.map((_,n)=>`<i class="${n<tale.i?'done':n===tale.i?(auto?'now':'done'):''}"></i>`).join('')}</div>
+ <div class="row" style="flex-wrap:nowrap">${face(tale.p)}<b class="grow">${esc(tale.p.name)}</b><button class="x" id="storyClose" aria-label="Kapat">×</button></div>
+ <div class="slide">${tale.s[tale.i]}</div>
+ <div class="row" style="justify-content:space-between"><button id="prev">Geri</button><button id="next" class="pri">${tale.i===tale.s.length-1?'Bitir':'İleri'}</button></div></div>`;
+ $('#story').hidden=false;
+ if(auto)taleTimer=setTimeout(()=>showSlide(tale.i+1),7000);
 }
-const analysis=()=>`${header('Analiz','Kim ne kadar ilerledi')}
-${db.profiles.map(p=>`<article class="card story"><div class="item">${face(p)}<h2 class="grow">${esc(p.name)}</h2></div>${story(p)}${meters(p)}</article>`).join('')||'<p style="padding:20px 0">Henüz profil yok.</p>'}`;
+function closeStory(){clearTimeout(taleTimer);tale=null;$('#story').hidden=true;$('#story').innerHTML=''}
+$('#story').addEventListener('click',e=>{
+ if(!tale)return;
+ if(e.target.closest('#storyClose'))return closeStory();
+ if(e.target.closest('#prev'))return showSlide(tale.i-1);
+ if(e.target.closest('#next'))return showSlide(tale.i+1);
+ if(e.target.closest('.scroll'))return;
+ showSlide(tale.i+(e.clientX<innerWidth/3?-1:1));
+});
+addEventListener('keydown',e=>{if(!tale)return;if(e.key==='Escape')closeStory();if(e.key==='ArrowRight')showSlide(tale.i+1);if(e.key==='ArrowLeft')showSlide(tale.i-1)});
+addEventListener('hashchange',closeStory);
+const analysis=()=>`${header('Analiz','Hikâyeyi izlemek için dokun')}
+<div class="rings">${db.profiles.map(p=>`<button data-a="story" data-v="${esc(p.id)}">${face(p)}<span>${esc(p.name)}</span></button>`).join('')||'<p>Henüz profil yok.</p>'}</div>
+${db.profiles.map(p=>{const r=records(p);return `<details data-k="r|${esc(p.id)}"><summary><span class="grow">${esc(p.name)} rekorları</span><small>${r.length} hareket</small></summary>
+${r.map(m=>`<div class="line"><span>${esc(m.n)}<small>en düşük ${fmt(m.min)} kg</small></span><span><b>${fmt(m.max)} kg</b>en yüksek</span></div>`).join('')||'<p style="padding:0 0 14px">Henüz kayıt yok.</p>'}</details>`}).join('')}`;
 
 const isAdmin=()=>{try{return sessionStorage.getItem('dg-admin')==='1'}catch(e){return window.adminOpen}};
 const setAdmin=on=>{window.adminOpen=on;try{on?sessionStorage.setItem('dg-admin','1'):sessionStorage.removeItem('dg-admin')}catch(e){}};
@@ -241,6 +290,7 @@ document.addEventListener('submit',e=>{
 const siteCommit=m=>{db.site.t=Date.now();commit();if(m)toast(m)};
 const find=id=>db.profiles.find(x=>x.id===id);
 const actions={
+ story:v=>{const p=find(v);if(!p)return;tale={p,s:slides(p),i:0};showSlide(0)},
  past:()=>{location.hash='gecmis'},
  stats:()=>{location.hash='analiz'},
  finish:(v,p)=>{
@@ -284,6 +334,8 @@ const actions={
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b){if(b.closest('summary'))e.preventDefault();actions[b.dataset.a](b.dataset.v,me(),b)}});
 document.addEventListener('input',e=>{const t=e.target;
  if(t.id==='search'){const q=t.value.toLocaleLowerCase('tr');document.querySelectorAll('[data-name]').forEach(r=>r.hidden=!r.dataset.name.toLocaleLowerCase('tr').includes(q));document.querySelectorAll('[data-group]').forEach(g=>g.hidden=!g.querySelector('[data-name]:not([hidden])'))}
+ else if(t.dataset.body){const p=me();t.value=t.value.replace(/[^\d.,]/g,'');p.body[t.dataset.body]=t.value;
+  const d=day(),old=p.bodyLog.find(x=>x.d===d);p.bodyLog=p.bodyLog.filter(x=>x.d!==d).concat({...old,...p.body,d});save()}
  else if(t.dataset.n!==undefined){const f=t.dataset.f,p=me();t.value=t.value.replace(f==='kg'?/[^\d.,]/g:/\D/g,'');p[f][t.dataset.n]=t.value;save()}
 });
 document.addEventListener('change',async e=>{
